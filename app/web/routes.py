@@ -283,7 +283,7 @@ def interview_answer_view(session_uuid: str):
             question=question,
             answered=answered,
             total=total,
-            error="Please type or record an answer before submitting.",
+            error="Please type an answer before submitting.",
         ), 400
 
     try:

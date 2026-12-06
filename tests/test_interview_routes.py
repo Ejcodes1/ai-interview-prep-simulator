@@ -116,7 +116,7 @@ def test_interview_answer_rejects_blank_answer(app, client, monkeypatch, sample_
     )
 
     assert response.status_code == 400
-    assert b"Please type or record an answer" in response.data
+    assert b"Please type an answer" in response.data
 
 
 def test_interview_answer_shows_clear_error_on_evaluation_failure_and_does_not_persist(

@@ -72,34 +72,3 @@ def test_transcribe_audio_raises_when_no_speech_detected():
 
     with pytest.raises(transcriber.TranscriptionError, match="No speech could be transcribed"):
         transcriber.transcribe_audio(_audio_file(), client=client)
-
-
-class _RecordingTranscriptions(_FakeTranscriptions):
-    def __init__(self):
-        super().__init__(text="ok")
-        self.calls = []
-
-    def create(self, **kwargs):
-        self.calls.append(kwargs)
-        return super().create(**kwargs)
-
-
-@pytest.mark.parametrize(
-    "data, sent_name, expected_name",
-    [
-        # Safari records MP4 audio; a client that labels it .webm must not
-        # break transcription (Whisper trusts the extension).
-        (b"\x00\x00\x00\x1cftypM4A " + b"\x00" * 16, "answer.webm", "answer.m4a"),
-        (b"\x1a\x45\xdf\xa3" + b"\x00" * 16, "answer.webm", "answer.webm"),
-        (b"OggS" + b"\x00" * 16, "answer.webm", "answer.ogg"),
-        (b"RIFF\x00\x00\x00\x00WAVE" + b"\x00" * 8, "rec", "rec.wav"),
-        (b"unknown-bytes", "answer.webm", "answer.webm"),
-    ],
-)
-def test_transcribe_audio_names_upload_after_actual_format(data, sent_name, expected_name):
-    client = _FakeClient()
-    client.audio.transcriptions = _RecordingTranscriptions()
-
-    transcriber.transcribe_audio(_audio_file(data=data, filename=sent_name), client=client)
-
-    assert client.audio.transcriptions.calls[0]["file"][0] == expected_name

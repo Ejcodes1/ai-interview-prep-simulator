@@ -28,37 +28,6 @@ class TranscriptionError(Exception):
     """Raised when the speech-to-text API call fails or audio is unusable."""
 
 
-def _detect_audio_extension(data: bytes) -> str | None:
-    """Identify the audio container from its leading bytes.
-
-    Browsers record in different formats (Chrome/Firefox: WebM, Safari:
-    MP4), and Whisper rejects a file whose extension doesn't match its
-    contents — so the name sent upstream is derived from the bytes, not
-    trusted from the client.
-    """
-    if data[:4] == b"\x1a\x45\xdf\xa3":
-        return "webm"
-    if data[4:8] == b"ftyp":
-        return "m4a"
-    if data[:4] == b"OggS":
-        return "ogg"
-    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
-        return "wav"
-    if data[:3] == b"ID3" or (len(data) > 1 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
-        return "mp3"
-    if data[:4] == b"fLaC":
-        return "flac"
-    return None
-
-
-def _normalise_filename(filename: str, data: bytes) -> str:
-    detected = _detect_audio_extension(data)
-    if detected is None:
-        return filename
-    stem = filename.rsplit(".", 1)[0] if "." in filename else filename
-    return f"{stem or 'answer'}.{detected}"
-
-
 def _build_client(client: OpenAI | None, timeout: float) -> OpenAI:
     if client is not None:
         return client
@@ -86,8 +55,6 @@ def transcribe_audio(
     data = audio_file.read()
     if not data:
         raise TranscriptionError("The recorded audio is empty.")
-
-    filename = _normalise_filename(filename, data)
 
     resolved_model = model or clean_env("WHISPER_MODEL", DEFAULT_MODEL)
 
