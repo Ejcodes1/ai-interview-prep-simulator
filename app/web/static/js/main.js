@@ -23,6 +23,36 @@ document.addEventListener("DOMContentLoaded", () => {
   const statusEl = document.querySelector("[data-voice-status]");
   const textarea = document.getElementById("answer_text");
   const transcribeUrl = recordButton.dataset.transcribeUrl;
+  const form = recordButton.closest("form");
+  const submitButton = form ? form.querySelector('button[type="submit"]') : null;
+
+  // Browsers record in different containers (Chrome/Firefox: WebM or Ogg,
+  // Safari: MP4). Whisper identifies the format from the file extension,
+  // so the upload must be named after what was actually recorded.
+  const extensionFor = (mimeType) => {
+    const type = (mimeType || "").toLowerCase();
+    if (type.includes("mp4") || type.includes("aac") || type.includes("m4a")) return "m4a";
+    if (type.includes("ogg")) return "ogg";
+    if (type.includes("mpeg")) return "mp3";
+    if (type.includes("wav")) return "wav";
+    return "webm";
+  };
+
+  // Keep the answer from being submitted (empty) while a recording is in
+  // progress or still being transcribed.
+  let busy = false;
+  const setBusy = (value) => {
+    busy = value;
+    if (submitButton) submitButton.disabled = value;
+  };
+  if (form) {
+    form.addEventListener("submit", (event) => {
+      if (busy) {
+        event.preventDefault();
+        setStatus("Please stop the recording and wait for the transcript before submitting.");
+      }
+    });
+  }
 
   const supported =
     navigator.mediaDevices &&
@@ -65,10 +95,17 @@ document.addEventListener("DOMContentLoaded", () => {
         recordButton.textContent = "Record voice answer";
         stream.getTracks().forEach((track) => track.stop());
 
+        if (!chunks.length) {
+          setBusy(false);
+          setStatus("No audio was captured — please try recording again or type your answer.");
+          return;
+        }
+
         setStatus("Transcribing...");
-        const blob = new Blob(chunks, { type: "audio/webm" });
+        const mimeType = mediaRecorder.mimeType || (chunks[0] && chunks[0].type) || "audio/webm";
+        const blob = new Blob(chunks, { type: mimeType });
         const formData = new FormData();
-        formData.append("audio", blob, "answer.webm");
+        formData.append("audio", blob, `answer.${extensionFor(mimeType)}`);
 
         try {
           const response = await fetch(transcribeUrl, { method: "POST", body: formData });
@@ -81,14 +118,18 @@ document.addEventListener("DOMContentLoaded", () => {
           setStatus("Transcribed — review and edit below before submitting.");
         } catch (err) {
           setStatus("Transcription failed. Please try again or type your answer.");
+        } finally {
+          setBusy(false);
         }
       });
 
       mediaRecorder.start();
       recording = true;
+      setBusy(true);
       recordButton.textContent = "Stop recording";
-      setStatus("Recording...");
+      setStatus("Recording... click \"Stop recording\" when you're done.");
     } catch (err) {
+      setBusy(false);
       setStatus("Microphone access was denied or unavailable — use the text box instead.");
     }
   });
