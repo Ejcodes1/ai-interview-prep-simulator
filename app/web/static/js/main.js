@@ -134,3 +134,39 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+// Loading state for slow submits (question generation, answer scoring):
+// a submit button with data-loading-text shows a spinner and that text
+// while the request runs, and can't be clicked twice. Registered after the
+// voice handler above, so a submit it blocks (defaultPrevented) is skipped.
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("form").forEach((form) => {
+    const button = form.querySelector("button[type=submit][data-loading-text]");
+    if (!button) return;
+    const originalHtml = button.innerHTML;
+
+    form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) return;
+      if (button.classList.contains("is-loading")) {
+        event.preventDefault(); // already submitting — ignore double clicks
+        return;
+      }
+      button.classList.add("is-loading");
+      button.setAttribute("aria-busy", "true");
+      button.innerHTML = "";
+      const spinner = document.createElement("span");
+      spinner.className = "spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      button.append(spinner, document.createTextNode(button.dataset.loadingText));
+    });
+
+    // Restore the button if the user comes back via the browser's back
+    // button (the page may be restored from cache in its loading state).
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      button.classList.remove("is-loading");
+      button.removeAttribute("aria-busy");
+      button.innerHTML = originalHtml;
+    });
+  });
+});

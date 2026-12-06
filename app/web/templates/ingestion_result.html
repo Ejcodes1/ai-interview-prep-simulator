@@ -48,7 +48,7 @@
       {% for skill in result.skills %}
         <input type="hidden" name="skills" value="{{ skill }}">
       {% endfor %}
-      <button type="submit">Start interview</button>
+      <button type="submit" data-loading-text="Preparing interview...">Start interview</button>
     </form>
   </section>
 

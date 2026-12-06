@@ -258,6 +258,29 @@ button:active, .btn:active { transform: translateY(1px); }
   .btn-secondary { color: var(--color-accent); }
 }
 
+button:disabled, .btn[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+button:disabled:hover { background: var(--color-accent); }
+button.is-loading { opacity: 0.9; cursor: progress; }
+
+/* Loading state for submit buttons that wait on a slow (LLM) request. */
+.spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2s; }
+}
+
 .back-link {
   display: inline-block;
   margin-top: 0.25rem;
