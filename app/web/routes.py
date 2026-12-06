@@ -153,6 +153,18 @@ def job_select_view():
     company = request.form.get("company", "")
     description = request.form.get("description", "")
 
+    # The search API returns the title separately from a short one-line
+    # description snippet, so the title must be written into the job
+    # description text itself — otherwise role extraction (FR-06) only
+    # sees the snippet and finds no role.
+    header_lines = []
+    if title.strip():
+        header_lines.append(f"Job Title: {title.strip()}")
+    if company.strip():
+        header_lines.append(f"Company: {company.strip()}")
+    if header_lines:
+        description = "\n".join(header_lines) + "\n\n" + description
+
     return render_template(
         "index.html",
         prefill_job_title=title,

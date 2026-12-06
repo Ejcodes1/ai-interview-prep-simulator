@@ -107,3 +107,35 @@ def test_full_select_flow_can_be_ingested(client, sample_resume_pdf_bytes):
 
     assert ingest_response.status_code == 200
     assert b"Python" in ingest_response.data
+
+
+def test_selected_posting_role_is_detected(client, sample_resume_pdf_bytes):
+    """FR-04 + FR-06: a posting from search carries its title into the JD
+    text, so the role is detected even though the API's description is a
+    single long snippet with no title line of its own."""
+    snippet = (
+        "Overview: GovCIO is currently hiring for an engineer to provide "
+        "artifact management and secure software delivery using Python, "
+        "Docker and SQL across a large programme of work, supporting teams…"
+    )
+    select_response = client.post(
+        "/jobs/select",
+        data={"title": "Software Engineer SME", "company": "GovCIO", "description": snippet},
+    )
+    body = select_response.data.decode()
+    assert "Job Title: Software Engineer SME" in body
+    assert "Company: GovCIO" in body
+
+    prefilled = "Job Title: Software Engineer SME\nCompany: GovCIO\n\n" + snippet
+    ingest_response = client.post(
+        "/ingest",
+        data={
+            "resume": (io.BytesIO(sample_resume_pdf_bytes), "resume.pdf"),
+            "job_description": prefilled,
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert ingest_response.status_code == 200
+    assert b"Software Engineer SME" in ingest_response.data
+    assert b"<strong>Detected role:</strong> Software Engineer SME" in ingest_response.data
